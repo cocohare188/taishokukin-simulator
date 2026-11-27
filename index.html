@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>退職金 手取りシミュレーター</title>
+<meta name="description" content="退職金の額面と勤続年数から、所得税・住民税と手取りを無料で試算できます。">
+<meta property="og:title" content="退職金 手取りシミュレーター">
+<meta property="og:description" content="退職金の額面と勤続年数から、税額と手取りを試算。">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f2;color:#16302e;font:1rem/1.65 system-ui,sans-serif}main{max-width:1030px;margin:auto;padding:clamp(24px,6vw,68px) 18px}header{margin-bottom:30px}header p{margin:.6rem 0;color:#3c5a56}h1{font-size:clamp(1.85rem,5vw,3rem);line-height:1.25;margin:0;letter-spacing:-.045em}h2{font-size:1.2rem;margin:0 0 1rem}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{background:white;border:1px solid #cfdfdc;border-radius:20px;padding:clamp(18px,4vw,30px)}label:not(.check){display:block;font-weight:650;margin:12px 0 5px}input:not([type=checkbox]),select{background:#f7fbfa;border:1px solid #869f9b;border-radius:9px;padding:11px 12px;width:100%;font:inherit;color:inherit}select{appearance:none;padding-right:35px;background-image:linear-gradient(45deg,transparent 50%,#365a55 50%),linear-gradient(135deg,#365a55 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat}.duration{display:grid;grid-template-columns:1fr 1fr;gap:12px}.check{display:flex;align-items:baseline;gap:8px;margin:14px 0}button{cursor:pointer;border:0;border-radius:9px;background:#155c51;color:white;font:inherit;font-weight:700;padding:11px 15px;width:100%}button:hover{background:#10483f}:focus-visible{outline:3px solid #be7719;outline-offset:3px}.result{background:#133d38;color:#fff;border:0}.result h2{color:#c4e4dd}.amount{font-size:clamp(1.75rem,5vw,3.1rem);font-weight:750;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}dl{margin:22px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #52736d;padding:9px 0}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}aside{margin:22px 0 0;font-size:.9rem;color:#38534f}aside p{margin:5px 0}a{color:#125b50}#error{color:#a52c1a;margin:8px 0}small{display:block;font-size:.875rem;color:#46615d}@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><h1>退職金 手取りシミュレーター</h1><p>退職金の額面から、差し引かれる税金と受取額を2026年の制度で試算します。</p></header>
+<div class="grid">
+<form class="card" id="calculator">
+<h2>退職金の情報</h2>
+<label for="gross">退職金の額面（円）</label>
+<input id="gross" inputmode="numeric" type="text" value="15,000,000" required aria-describedby="grossHint">
+<small id="grossHint">会社などから示された税引き前の金額を入力</small>
+<div class="duration">
+<div><label for="years">勤続年数（年）</label><input id="years" type="number" inputmode="numeric" min="0" max="100" step="1" value="25" required></div>
+<div><label for="months">端数（月）</label><input id="months" type="number" inputmode="numeric" min="0" max="11" step="1" value="0" required></div>
+</div>
+<small>1年未満の端数は切り上げます。月未満の端数があれば1か月に切り上げて入力してください。</small>
+<label for="role">退職金の区分</label>
+<select id="role"><option value="employee">従業員としての退職金</option><option value="officer">役員等としての退職金</option></select>
+<label class="check"><input id="disability" type="checkbox"> 障害が直接の原因となって退職した</label>
+<p id="error" role="alert" hidden></p>
+<button>手取りを計算する</button>
+</form>
+<section class="card result" aria-label="試算結果" aria-live="polite">
+<h2>手取りの目安</h2>
+<div class="amount" id="net"></div>
+<dl>
+<div><dt>所得税・復興特別所得税</dt><dd id="national"></dd></div>
+<div><dt>住民税</dt><dd id="local"></dd></div>
+<div><dt>退職所得控除額</dt><dd id="deduction"></dd></div>
+<div><dt>課税退職所得金額</dt><dd id="taxable"></dd></div>
+</dl>
+</section>
+</div>
+<aside><p>「退職所得の受給に関する申告書」を提出し、日本国内で退職一時金を1か所から受け取る場合の試算です。勤続期間の重複による控除の調整、複数の退職金、iDeCoの一時金、役員期間と従業員期間が混在するケースは対象外です。</p>
+<p>入力した金額や勤続年数はブラウザ内で処理されます。</p>
+<p>計算根拠 <a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/gensen/2732.htm">国税庁の退職所得の源泉徴収</a>・<a href="https://www.city.niiza.lg.jp/soshiki/10/taisyoku.html">新座市の退職所得に係る住民税</a></p></aside>
+</main>
+<script>
+function estimate(gross, years, months, officer, disability) {
+  const service = years + Number(months > 0);
+  const deduction = Math.max(800000, service <= 20 ? service * 400000 : 8000000 + (service - 20) * 700000)
+    + (disability ? 1000000 : 0);
+  const remainder = Math.max(0, gross - deduction);
+  let retirementIncome = remainder / 2;
+  if (service <= 5) {
+    retirementIncome = officer ? remainder : Math.min(remainder, 3000000) / 2 + Math.max(0, remainder - 3000000);
+  }
+  const taxable = Math.floor(retirementIncome / 1000) * 1000;
+  const bands = [[40000000,45,4796000],[18000000,40,2796000],[9000000,33,1536000],
+    [6950000,23,636000],[3300000,20,427500],[1950000,10,97500],[0,5,0]];
+  const [,rate,offset] = bands.find(([lower]) => taxable >= lower);
+  const incomeTax = taxable * rate / 100 - offset;
+  const national = Math.floor(incomeTax * 1021 / 1000);
+  const local = (Math.floor(taxable * 6 / 10000) + Math.floor(taxable * 4 / 10000)) * 100;
+  return { net: gross - national - local, national, local, deduction, taxable };
+}
+const byId = id => document.getElementById(id);
+const yen = new Intl.NumberFormat('ja-JP');
+function render(scroll) {
+  const input = byId('gross').value.normalize('NFKC').trim().replaceAll(',', '');
+  const gross = Number(input);
+  const years = byId('years').valueAsNumber;
+  const months = byId('months').valueAsNumber;
+  const error = byId('error');
+  const valid = /^\d+$/.test(input) && gross <= 999999999999 && years + months > 0;
+  error.hidden = valid;
+  if (!valid) {
+    error.textContent = '額面は0〜999,999,999,999円、勤続期間は1か月以上で入力してください。';
+    return;
+  }
+  byId('gross').value = yen.format(gross);
+  const result = estimate(gross, years, months, byId('role').value === 'officer', byId('disability').checked);
+  for (const [key, value] of Object.entries(result)) byId(key).textContent = yen.format(value) + ' 円';
+  if (scroll && matchMedia('(max-width: 720px)').matches) byId('net').closest('section').scrollIntoView({block:'nearest'});
+}
+byId('calculator').addEventListener('submit', event => {
+  event.preventDefault();
+  render(true);
+});
+render(false);
+</script>
+</body></html>
